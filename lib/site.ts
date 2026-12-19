@@ -1,6 +1,6 @@
 export const siteName = 'vid-frame'
 export const siteTitle = 'Video Frame Extractor – Extract Screenshots from Video | vid-frame'
-export const siteDescription = 'Extract high-quality screenshots from video files and supported video links. Choose a time interval, browse frames, and download PNG, JPEG, WebP or ZIP.'
+export const siteDescription = 'Extract frames from video files in your browser. Download screenshots as PNG, JPEG, WebP, or ZIP, or export a timestamped storyboard as a single PNG.'
 export function siteUrl(): URL | undefined {
   const value = process.env.SITE_URL?.trim()
   if (!value) return undefined

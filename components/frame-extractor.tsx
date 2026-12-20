@@ -193,6 +193,7 @@ export default function App() {
   const [exporting,setExporting] = useState(false)
   const [error,setError] = useState('')
   const [dragging,setDragging] = useState(false)
+  const fileDragDepth = useRef(0)
   const [editingClip,setEditingClip] = useState(false)
   const [wave,setWave] = useState<{id:number;direction:'outward'|'inward'} | null>(null)
   const waveId = useRef(0)
@@ -279,7 +280,8 @@ export default function App() {
     video.current?.pause()
     if(ownedSource.current){URL.revokeObjectURL(ownedSource.current);ownedSource.current=null}
     clearFrames();setSource(null);setMeta(null);setReady(false);setStart(0);setEnd(0)
-    setProgress(null);setImporting(false);setExporting(false);setError('');setFallback(null);setLink('');setPermission(false);setShowLink(false);setDragging(false)
+    setProgress(null);setImporting(false);setExporting(false);setError('');setFallback(null);setLink('');setPermission(false);setShowLink(false)
+    clearFileDrag()
     if(input.current)input.current.value=''
   }
   function load(file: File) {
@@ -315,9 +317,31 @@ export default function App() {
       setError(message(e))
     }
   }
+  function clearFileDrag() {
+    fileDragDepth.current = 0
+    setDragging(false)
+  }
+  function enterFileDrag(event: DragEvent<HTMLDivElement>) {
+    if (!event.dataTransfer.types.includes('Files')) return
+    fileDragDepth.current += 1
+    if (!busy && !lock.current) setDragging(true)
+  }
+  function overMedia(event: DragEvent<HTMLDivElement>) {
+    if (event.dataTransfer.types.includes('Files')) {
+      event.preventDefault()
+      event.dataTransfer.dropEffect = busy || lock.current ? 'none' : 'copy'
+    } else if (linkImportEnabled) {
+      event.preventDefault()
+    }
+  }
+  function leaveFileDrag() {
+    if (fileDragDepth.current === 0) return
+    fileDragDepth.current -= 1
+    if (fileDragDepth.current === 0) setDragging(false)
+  }
   function dropMedia(event: DragEvent<HTMLDivElement>) {
     event.preventDefault()
-    setDragging(false)
+    clearFileDrag()
     if (busy || lock.current) return
     const file = event.dataTransfer.files[0]
     if (file) {
@@ -462,11 +486,22 @@ export default function App() {
       setError(message(error))
     }
   }
-  return <MotionConfig reducedMotion="user"><Dialog.Root open={expanded} onOpenChange={setExpanded}><div className="app" data-wave={wave?.direction} data-results={!!source && frames.length > 0 || undefined} onDragOver={e=>{e.preventDefault();if(!busy)setDragging(true)}} onDragLeave={e=>{if(!(e.relatedTarget instanceof Node && e.currentTarget.contains(e.relatedTarget)))setDragging(false)}} onDrop={dropMedia}>
+  return <MotionConfig reducedMotion="user"><Dialog.Root open={expanded} onOpenChange={setExpanded}><div className="app" data-wave={wave?.direction} data-results={!!source && frames.length > 0 || undefined} onDragEnter={enterFileDrag} onDragOver={overMedia} onDragLeave={leaveFileDrag} onDrop={dropMedia}>
+    {dragging && !busy && <div className="file-drop-overlay" role="status">
+      <div className="file-drop-message">
+        <span className="file-drop-icon" aria-hidden="true"><Icon name="upload"/></span>
+        <strong>Drop your video here</strong>
+        <span>Images work too.</span>
+      </div>
+    </div>}
     {wave !== null && <DropWave key={wave.id} id={wave.id} direction={wave.direction} onComplete={finishWave}/>}
     <header className="app-header"><h1 className="brand"><Icon name="film"/>vid-frame <span className="sr-only">– Video Frame Extractor</span></h1></header>
     <input ref={input} type="file" accept="video/*,.mkv,.avi,image/png,image/jpeg,image/webp,image/gif,image/avif" hidden onChange={e=>{localFile(e.currentTarget.files?.[0]);e.currentTarget.value=''}}/>
     <main className="stage">
+    {!source && !active && !busy && wave === null && <section className="upload-intro" aria-labelledby="upload-title">
+      <h2 id="upload-title">Turn videos into screenshots and storyboards</h2>
+      <p>Grab a frame for a thumbnail or build a storyboard with a frame every second, every two seconds, or at your own interval.</p>
+    </section>}
     <video className="clip-preview" data-revealed={showClip && wave === null || undefined} ref={video} key={source?.url||'empty'} src={source?.url} preload="auto" muted playsInline hidden={!showClip}
       onLoadedMetadata={e=>{const v=e.currentTarget;setMeta({duration:v.duration,width:v.videoWidth,height:v.videoHeight});setStart(0);setEnd(v.duration)}}
       onLoadedData={()=>setReady(true)}
@@ -509,7 +544,7 @@ export default function App() {
         </div>
       </section>
       : active ? <><Dialog.Trigger className="image-button" title="Expand screenshot" aria-label="Expand screenshot">{viewerImage}</Dialog.Trigger>{viewerControls}</>
-      : <><button className={'drop '+(dragging?'dragging':'')} onClick={()=>input.current?.click()} disabled={busy}><span className="drop-icon"><Icon name="upload"/></span><strong>{source?source.name:'Drop a video or image'}</strong><span>{meta?stamp(meta.duration)+' · '+meta.width+' × '+meta.height:'or click to browse files'}</span></button>
+      : <><button className="drop" onClick={()=>input.current?.click()} disabled={busy}><span className="drop-icon"><Icon name="upload"/></span><strong>{source?source.name:'Drop a video or image'}</strong><span>{meta?stamp(meta.duration)+' · '+meta.width+' × '+meta.height:'or click to browse files'}</span></button>
       {linkImportEnabled && <button className="link-toggle" onClick={()=>setShowLink(v=>!v)}><Icon name="link"/>Import from link</button>}</>}
       {linkImportEnabled && showLink && !busy && <form className="link-form" onSubmit={e=>{e.preventDefault();importLink()}}><input autoFocus type="url" required placeholder="Paste X, YouTube, Facebook or video URL" aria-label="Video URL" value={link} onChange={e=>{setLink(e.target.value);setFallback(null);setError('')}}/><button type="submit">Import</button></form>}
       {linkImportEnabled && showLink && !busy && <label className="permission-note"><input type="checkbox" checked={permission} onChange={e=>setPermission(e.target.checked)}/> I have permission to use this video.</label>}

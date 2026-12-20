@@ -499,8 +499,8 @@ export default function App() {
     <input ref={input} type="file" accept="video/*,.mkv,.avi,image/png,image/jpeg,image/webp,image/gif,image/avif" hidden onChange={e=>{localFile(e.currentTarget.files?.[0]);e.currentTarget.value=''}}/>
     <main className="stage">
     {!source && !active && !busy && wave === null && <section className="upload-intro" aria-labelledby="upload-title">
-      <h2 id="upload-title">Turn videos into screenshots and storyboards</h2>
-      <p>Grab a frame for a thumbnail or build a storyboard with a frame every second, every two seconds, or at your own interval.</p>
+      <h2 id="upload-title">Frames and Storyboards</h2>
+      <p>Grab a video frame or build a storyboard.</p>
     </section>}
     <video className="clip-preview" data-revealed={showClip && wave === null || undefined} ref={video} key={source?.url||'empty'} src={source?.url} preload="auto" muted playsInline hidden={!showClip}
       onLoadedMetadata={e=>{const v=e.currentTarget;setMeta({duration:v.duration,width:v.videoWidth,height:v.videoHeight});setStart(0);setEnd(v.duration)}}
